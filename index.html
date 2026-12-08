@@ -16,6 +16,27 @@ main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
 h1{font-size:1.6rem;line-height:1.15;margin:0 0 6px;font-weight:700}
 .sub{color:var(--mute);margin:0 0 18px;font-size:.95rem}
 .risk{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--bad);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:.95rem}
+button.callfirst{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--bad);border-radius:10px;padding:12px 14px;margin-bottom:14px;cursor:pointer}
+.callfirst:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.split{margin-bottom:14px}
+.split .sb{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:6px 0}
+.split .sb i{display:block;height:100%}
+.split .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.85rem;color:var(--mute)}
+.ov{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 12px 6px;margin-bottom:14px}
+.ov h2{margin:0 0 2px}
+.hint{color:var(--mute);font-size:.85rem;margin:0 0 6px}
+#chart{width:100%;height:auto;display:block}
+#chart text{fill:var(--mute);font-size:9px}
+#chart .tl{fill:var(--ink);font-size:9.5px}
+#chart .zl{fill:var(--bad)}
+#chart .zr{fill:var(--bad);opacity:.1}
+#chart line{stroke:var(--line)}
+#chart .dot{stroke:var(--surface);stroke-width:2;cursor:pointer}
+#chart .dot.At-risk{fill:var(--bad)}
+#chart .dot.Watch{fill:var(--warn)}
+#chart .dot.Healthy{fill:var(--good)}
+#chart .dot:focus-visible{outline:none;stroke:var(--accent);stroke-width:3}
+.lh{margin:18px 0 8px}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
 .tab{font:inherit;background:var(--surface);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:10px 4px;cursor:pointer;text-align:center}
 .tab b{display:block;font-size:1.35rem}
@@ -47,6 +68,10 @@ pre{white-space:pre-wrap;font:inherit;font-size:.92rem;background:var(--bg);bord
 <h1>Customer health dashboard</h1>
 <p class="sub">Sample data for 10 fictional SaaS accounts. Tap an account to see why it scored that way and get a ready-to-send email.</p>
 <div class="risk" id="risk"></div>
+<button class="callfirst" id="callfirst"></button>
+<div class="split" id="split"></div>
+<section class="ov" aria-labelledby="ovh"><h2 id="ovh">Overview: risk vs. revenue</h2><p class="hint">Each dot is an account. Far left and high up is the danger zone. Tap a dot to open that account.</p><svg id="chart" viewBox="0 0 360 260" role="group" aria-label="Scatter plot of health score against annual revenue for 10 accounts"></svg></section>
+<h2 class="lh">Account details</h2>
 <div class="tabs" id="tabs"></div>
 <div id="list"></div>
 <p class="how">How scoring works: seat usage 40%, NPS 25%, open support tickets 20%, days since last login 15%. Healthy is 70 or above, Watch is 45 to 69, At risk is below 45. Within each group, accounts are listed by estimated loss, largest first. Estimated loss is annual revenue × (100 minus the score)%, a rough guide and not a forecast. Suggested discounts assume a 25% profit margin: riskier accounts get a larger offer, never above 10%. A discount always trims the margin on that account, so it is worth offering only if it keeps enough accounts. All data and revenue figures are fictional.</p>
@@ -79,7 +104,23 @@ tickets:"I see you have "+a.t+" open support requests, and I’d like to make su
 login:"It’s been "+a.d+" days since anyone logged in, so I wanted to check that everything is working for you."}[w];
 if(a.st==="Healthy")return "Subject: Quick thank-you from our team\n\nHi "+first+",\n\nYour team at "+a.n+" is getting great results with us, and I wanted to say thank you. If there’s a feature you’d like to see or a goal for next quarter, I’m happy to set up a 15-minute call.\n\nBest regards,\nJoyce";
 return "Subject: Let’s make sure "+a.n+" is getting value\n\nHi "+first+",\n\n"+hook+" Your renewal is in "+a.r+" days, so now is a good time to fix anything that isn’t working.\n\n"+(a.dp?"If you renew for 12 months, I can offer you "+a.dp+"% off. ":"")+"Could we have a 20-minute call this week? I’ll bring a short plan based on your account.\n\nBest regards,\nJoyce"}
-function render(){
+function overview(){
+const X=s=>44+s*3,Y=v=>220-v/120000*204,tot=A.reduce((s,a)=>s+a.arr,0),top=A[0],by={Healthy:0,Watch:0,"At-risk":0};
+A.forEach(a=>{by[a.st]+=a.arr});
+document.getElementById("callfirst").innerHTML=`<b>Call first: ${top.n}.</b> ${money(top.arr)} a year, renews in ${top.r} days, estimated loss ${money(top.loss)}. Tap to open.`;
+const ks=["At-risk","Watch","Healthy"];
+document.getElementById("split").innerHTML=`<div class="meta"><b>Where the ${money(tot)} sits</b></div><div class="sb">${ks.map(k=>`<i class="bg-${k}" style="width:${by[k]/tot*100}%"></i>`).join("")}</div><div class="lg">${ks.map(k=>`<span><b class="${k}">${k.replace("-"," ")}</b> ${money(by[k])} (${Math.round(by[k]/tot*100)}%)</span>`).join("")}</div>`;
+let g=`<rect class="zr" x="44" y="16" width="135" height="204"/>`;
+[0,40000,80000,120000].forEach(v=>{g+=`<line x1="44" x2="344" y1="${Y(v)}" y2="${Y(v)}"/><text x="40" y="${Y(v)+3}" text-anchor="end">${v?"$"+v/1000+"k":"$0"}</text>`});
+[0,45,70,100].forEach(s=>{g+=`<text x="${X(s)}" y="234" text-anchor="middle">${s}</text>`});
+g+=`<text x="194" y="252" text-anchor="middle">Health score (higher is healthier)</text><text x="44" y="11">Annual revenue</text><text class="zl" x="50" y="28">At-risk zone</text>`;
+A.forEach((a,i)=>{const x=X(a.s),y=Y(a.arr);
+g+=`<circle class="dot ${a.st}" data-i="${i}" cx="${x}" cy="${y}" r="7" tabindex="0" role="button" aria-label="${a.n}, score ${a.s}, ${money(a.arr)} a year"/>`;
+if(a.st!=="Healthy")g+=`<text class="tl" x="${x}" y="${y-11}" text-anchor="middle">${a.n.split(" ")[0]}</text>`});
+document.getElementById("chart").innerHTML=g}
+function openAcct(a){filter="All";render();const el=document.getElementById("a"+A.indexOf(a));if(!el)return;el.classList.add("open");el.querySelector(".row").setAttribute("aria-expanded","true");el.scrollIntoView({behavior:"smooth",block:"center"})}
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList&&e.target.classList.contains("dot"))openAcct(A[e.target.dataset.i])});
+function render(){overview();
 const cnt={All:A.length,Healthy:0,Watch:0,"At-risk":0};A.forEach(a=>cnt[a.st]++);
 const ar=A.filter(a=>a.st==="At-risk"),tot=ar.reduce((s,a)=>s+a.arr,0),ex=ar.reduce((s,a)=>s+a.loss,0),dt=ar.reduce((s,a)=>s+a.disc,0);
 document.getElementById("risk").innerHTML=`<b>${money(tot)}</b> in annual revenue is at risk across ${ar.length} accounts. Estimated loss without action: <b>${money(ex)}</b>. Suggested discounts total <b>${money(dt)}</b>.`;
@@ -91,6 +132,8 @@ ${a.dp?`<h2>Suggested retention offer</h2><p style="margin:0">Discount: <b>${a.d
 <h2>Suggested email to ${a.c}</h2><pre>${email(a)}</pre><button class="copy" data-e="${i}">Copy email</button></div></div>`).join("");
 }
 document.addEventListener("click",e=>{
+const dd=e.target.closest(".dot");if(dd){openAcct(A[dd.dataset.i]);return}
+if(e.target.closest("#callfirst")){openAcct(A[0]);return}
 const t=e.target.closest(".tab");if(t){filter=t.dataset.k;render();return}
 const r=e.target.closest(".row");if(r){const p=r.parentElement,o=p.classList.toggle("open");r.setAttribute("aria-expanded",o);return}
 const c=e.target.closest(".copy");if(c){const list=A.filter(a=>filter==="All"||a.st===filter),a=list[c.dataset.e];
